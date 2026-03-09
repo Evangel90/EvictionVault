@@ -27,9 +27,13 @@ abstract contract MultiOwnable {
         _;
     }
 
-    function _initOwners(address[] memory _owners, uint256 _threshold) internal {
+    function _initOwners(
+        address[] memory _owners,
+        uint256 _threshold
+    ) internal {
         if (_owners.length == 0) revert NoOwners();
-        if (_threshold == 0 || _threshold > _owners.length) revert InvalidThreshold();
+        if (_threshold == 0 || _threshold > _owners.length)
+            revert InvalidThreshold();
 
         for (uint256 i; i < _owners.length; ++i) {
             address o = _owners[i];

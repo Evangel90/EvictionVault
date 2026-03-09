@@ -34,7 +34,7 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
     event MerkleRootSet(bytes32 indexed newRoot);
     event Claim(address indexed claimant, uint256 amount);
 
-    constructor(address[] memory _owners, uint _threshold) payable{
+    constructor(address[] memory _owners, uint _threshold) payable {
         _initOwners(_owners, _threshold);
         if (msg.value > 0) {
             // Credit deployer for any ETH sent at construction.
@@ -57,10 +57,13 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
     }
 
     function withdraw(uint256 amount) external whenNotPaused nonReentrant {
-        require(balances[msg.sender] >= amount, "EvictionVault: insufficient balance");
+        require(
+            balances[msg.sender] >= amount,
+            "EvictionVault: insufficient balance"
+        );
         balances[msg.sender] -= amount;
-        totalVaultValue      -= amount;
-        (bool success,) = msg.sender.call{value: amount}("");
+        totalVaultValue -= amount;
+        (bool success, ) = msg.sender.call{value: amount}("");
         require(success, "EvictionVault: execution failed");
         emit Withdrawal(msg.sender, amount);
     }
@@ -72,17 +75,16 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
     ) external whenNotPaused onlyOwner returns (uint256 txId) {
         txId = txCount++;
         transactions[txId] = Transaction({
-            to:             to,
-            value:          value,
-            data:           data,
-            executed:       false,
-            confirmations:  1,
+            to: to,
+            value: value,
+            data: data,
+            executed: false,
+            confirmations: 1,
             submissionTime: block.timestamp,
-            executionTime:  0
+            executionTime: 0
         });
         confirmed[txId][msg.sender] = true;
 
-        // If threshold == 1 the submission alone unlocks execution.
         if (threshold == 1) {
             _setExecutionTime(txId);
         }
@@ -91,13 +93,15 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
 
     function confirmTransaction(uint256 txId) external whenNotPaused onlyOwner {
         Transaction storage txn = transactions[txId];
-        require(!txn.executed,               "EvictionVault: already executed");
-        require(!confirmed[txId][msg.sender], "EvictionVault: already confirmed");
+        require(!txn.executed, "EvictionVault: already executed");
+        require(
+            !confirmed[txId][msg.sender],
+            "EvictionVault: already confirmed"
+        );
 
         confirmed[txId][msg.sender] = true;
         txn.confirmations++;
 
-        // FIX #6: recalculate executionTime every time threshold is reached.
         if (txn.confirmations == threshold) {
             _setExecutionTime(txId);
         }
@@ -106,13 +110,19 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
 
     function executeTransaction(uint256 txId) external nonReentrant {
         Transaction storage txn = transactions[txId];
-        require(txn.confirmations >= threshold, "EvictionVault: below threshold");
-        require(!txn.executed,                  "EvictionVault: already executed");
-        require(txn.executionTime > 0,          "EvictionVault: timelock not set");
-        require(block.timestamp >= txn.executionTime, "EvictionVault: timelock active");
+        require(
+            txn.confirmations >= threshold,
+            "EvictionVault: below threshold"
+        );
+        require(!txn.executed, "EvictionVault: already executed");
+        require(txn.executionTime > 0, "EvictionVault: timelock not set");
+        require(
+            block.timestamp >= txn.executionTime,
+            "EvictionVault: timelock active"
+        );
 
         txn.executed = true;
-        (bool success,) = txn.to.call{value: txn.value}(txn.data);
+        (bool success, ) = txn.to.call{value: txn.value}(txn.data);
         require(success, "EvictionVault: execution failed");
         emit Execution(txId);
     }
@@ -122,15 +132,18 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
         emit MerkleRootSet(root);
     }
 
-    function claim(bytes32[] calldata proof, uint256 amount) external whenNotPaused nonReentrant {
-        bytes32 leaf     = keccak256(abi.encodePacked(msg.sender, amount));
+    function claim(
+        bytes32[] calldata proof,
+        uint256 amount
+    ) external whenNotPaused nonReentrant {
+        bytes32 leaf = keccak256(abi.encodePacked(msg.sender, amount));
         bytes32 computed = MerkleProof.processProof(proof, leaf);
-        require(computed == merkleRoot,   "EvictionVault: invalid proof");
-        require(!claimed[msg.sender],     "EvictionVault: already claimed");
+        require(computed == merkleRoot, "EvictionVault: invalid proof");
+        require(!claimed[msg.sender], "EvictionVault: already claimed");
 
         claimed[msg.sender] = true;
-        totalVaultValue    -= amount;
-        (bool success,) = msg.sender.call{value: amount}("");
+        totalVaultValue -= amount;
+        (bool success, ) = msg.sender.call{value: amount}("");
         require(success, "EvictionVault: claim transfer failed");
         emit Claim(msg.sender, amount);
     }
@@ -138,5 +151,4 @@ contract EvictionVault is MultiOwnable, Pausable, ReentrancyGuard {
     function _setExecutionTime(uint256 txId) private {
         transactions[txId].executionTime = block.timestamp + TIMELOCK_DURATION;
     }
-
 }
