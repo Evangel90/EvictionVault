@@ -1,66 +1,26 @@
-## Foundry
+# Eviction Vault
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+A secure, multi-signature vault with timelock execution and Merkle-proof based airdrop functionality.
 
-Foundry consists of:
+## Features
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+- **Multi-Signature Security**: Requires a threshold of owners to confirm transactions before execution.
+- **Timelock**: Enforces a mandatory waiting period (`TIMELOCK_DURATION`) between confirmation and execution.
+- **Merkle Airdrop**: Efficient allowlisting for ETH claims using Merkle proofs.
+- **Emergency Pause**: Individual owners can pause; unpausing requires multisig consensus.
 
-## Documentation
+## Security Improvements & Audit Fixes
 
-https://book.getfoundry.sh/
+The contract has been refactored to address critical vulnerabilities:
 
-## Usage
+1.  **Critical Access Control**:
+    - `setMerkleRoot`: Now restricted to `onlyMultisig` (requires consensus).
+    - `emergencyWithdrawAll`: Removed entirely to prevent rug pulls.
 
-### Build
+2.  **Operational Security**:
+    - **Split Pause/Unpause**: Any owner can pause (emergency stop), but only the multisig can unpause (consensus required).
+    - **Timelock Hardening**: Execution timer is strictly reset when the confirmation threshold is reached.
 
-```shell
-$ forge build
-```
-
-### Test
-
-```shell
-$ forge test
-```
-
-### Format
-
-```shell
-$ forge fmt
-```
-
-### Gas Snapshots
-
-```shell
-$ forge snapshot
-```
-
-### Anvil
-
-```shell
-$ anvil
-```
-
-### Deploy
-
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
-
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+3.  **Fund Safety**:
+    - **Phishing Protection**: Accounting now uses `msg.sender` instead of `tx.origin`.
+    - **Smart Wallet Support**: Replaced `.transfer()` with `call` to support smart contract recipients, protected by `ReentrancyGuard`.
